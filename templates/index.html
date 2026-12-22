@@ -188,6 +188,19 @@
                     <span class="probe-hint">Queries <code>/health</code> and <code>/api/status</code></span>
                 </div>
 
+                <div id="probe-summary" class="probe-summary" aria-live="polite">
+                    <div class="probe-result-row">
+                        <span class="probe-result-label">Health API:</span>
+                        <span class="probe-result-badge probe-result-badge--pending">Idle</span>
+                        <span class="probe-result-detail">Ready to check <code>/health</code></span>
+                    </div>
+                    <div class="probe-result-row">
+                        <span class="probe-result-label">Status API:</span>
+                        <span class="probe-result-badge probe-result-badge--pending">Idle</span>
+                        <span class="probe-result-detail">Ready to check <code>/api/status</code></span>
+                    </div>
+                </div>
+
                 <pre id="probe-output" class="probe-output" aria-live="polite">Click "Run Live Endpoint Probe" or open /health and /api/status directly.</pre>
             </section>
         </div>
@@ -200,31 +213,164 @@
     <script>
         (function () {
             const btn = document.getElementById("probe-btn");
+            const summary = document.getElementById("probe-summary");
             const output = document.getElementById("probe-output");
-            if (!btn || !output) return;
+            if (!btn || !summary || !output) return;
+
+            function createStatusRow(label, statusText, statusClass, detailText) {
+                const row = document.createElement("div");
+                row.className = "probe-result-row";
+
+                const title = document.createElement("span");
+                title.className = "probe-result-label";
+                title.textContent = label + ":";
+
+                const stateBadge = document.createElement("span");
+                stateBadge.className = "probe-result-badge probe-result-badge--" + statusClass;
+                stateBadge.textContent = statusText;
+
+                const detail = document.createElement("span");
+                detail.className = "probe-result-detail";
+                detail.textContent = detailText;
+
+                row.appendChild(title);
+                row.appendChild(stateBadge);
+                row.appendChild(detail);
+                return row;
+            }
+
+            async function probeEndpoint(url, label, evaluatePayload) {
+                let response;
+                try {
+                    response = await fetch(url, {
+                        method: "GET",
+                        headers: { Accept: "application/json" },
+                        cache: "no-store"
+                    });
+                } catch (networkErr) {
+                    const reason = networkErr && networkErr.message
+                        ? networkErr.message
+                        : "Network request failed";
+                    return {
+                        ok: false,
+                        label: label,
+                        statusText: "Failed",
+                        httpStatus: null,
+                        error: "Network error (" + reason + "). Verify the service is reachable.",
+                        data: null
+                    };
+                }
+
+                if (!response.ok) {
+                    return {
+                        ok: false,
+                        label: label,
+                        statusText: "Failed",
+                        httpStatus: response.status,
+                        error: "HTTP " + response.status + (response.statusText ? " " + response.statusText : ""),
+                        data: null
+                    };
+                }
+
+                let data;
+                try {
+                    data = await response.json();
+                } catch (parseErr) {
+                    return {
+                        ok: false,
+                        label: label,
+                        statusText: "Failed",
+                        httpStatus: response.status,
+                        error: "Invalid JSON response from server",
+                        data: null
+                    };
+                }
+
+                if (!data || typeof data !== "object") {
+                    return {
+                        ok: false,
+                        label: label,
+                        statusText: "Failed",
+                        httpStatus: response.status,
+                        error: "Unexpected JSON payload",
+                        data: null
+                    };
+                }
+
+                const check = evaluatePayload(data);
+                return {
+                    ok: check.ok,
+                    label: label,
+                    statusText: check.ok ? check.text : "Failed",
+                    httpStatus: response.status,
+                    error: check.ok ? null : check.reason,
+                    data: data
+                };
+            }
 
             btn.addEventListener("click", async function () {
                 btn.disabled = true;
+                btn.setAttribute("aria-busy", "true");
                 btn.textContent = "Probing endpoints...";
+
+                summary.replaceChildren(
+                    createStatusRow("Health API", "Checking...", "pending", "GET /health"),
+                    createStatusRow("Status API", "Checking...", "pending", "GET /api/status")
+                );
+                output.textContent = "Sending requests to /health and /api/status...";
+
                 try {
-                    const [healthRes, statusRes] = await Promise.all([
-                        fetch("/health"),
-                        fetch("/api/status")
+                    const [healthResult, statusResult] = await Promise.all([
+                        probeEndpoint("/health", "Health API", function (data) {
+                            const isHealthy = String(data.status || "").toLowerCase() === "healthy";
+                            return {
+                                ok: isHealthy,
+                                text: "Healthy",
+                                reason: "Expected status 'healthy', got '" + String(data.status) + "'"
+                            };
+                        }),
+                        probeEndpoint("/api/status", "Status API", function (data) {
+                            const isRunning = String(data.status || "").toLowerCase() === "running";
+                            return {
+                                ok: isRunning,
+                                text: "Running",
+                                reason: "Expected status 'running', got '" + String(data.status) + "'"
+                            };
+                        })
                     ]);
-                    const healthJson = await healthRes.json();
-                    const statusJson = await statusRes.json();
+
+                    const rows = [healthResult, statusResult].map(function (res) {
+                        const httpLabel = res.httpStatus !== null
+                            ? "HTTP " + res.httpStatus
+                            : "No HTTP response";
+                        const detail = res.ok
+                            ? httpLabel
+                            : httpLabel + " — " + res.error;
+                        return createStatusRow(
+                            res.label,
+                            res.statusText,
+                            res.ok ? "ok" : "error",
+                            detail
+                        );
+                    });
+
+                    summary.replaceChildren.apply(summary, rows);
+
                     output.textContent = JSON.stringify(
                         {
-                            "/health": { httpStatus: healthRes.status, body: healthJson },
-                            "/api/status": { httpStatus: statusRes.status, body: statusJson }
+                            "/health": healthResult.ok
+                                ? { httpStatus: healthResult.httpStatus, result: "Healthy", body: healthResult.data }
+                                : { httpStatus: healthResult.httpStatus, result: "Failed", error: healthResult.error },
+                            "/api/status": statusResult.ok
+                                ? { httpStatus: statusResult.httpStatus, result: "Running", body: statusResult.data }
+                                : { httpStatus: statusResult.httpStatus, result: "Failed", error: statusResult.error }
                         },
                         null,
                         2
                     );
-                } catch (err) {
-                    output.textContent = "Failed to reach endpoints: " + err.message;
                 } finally {
                     btn.disabled = false;
+                    btn.removeAttribute("aria-busy");
                     btn.textContent = "Run Live Endpoint Probe";
                 }
             });

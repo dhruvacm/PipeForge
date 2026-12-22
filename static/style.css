@@ -673,6 +673,65 @@ h1 {
     color: var(--text-muted);
 }
 
+.probe-summary {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+}
+
+.probe-result-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.probe-result-label {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.probe-result-badge {
+    display: inline-flex;
+    align-items: center;
+    padding-block: 0.125rem;
+    padding-inline: 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.probe-result-badge--ok {
+    background: var(--status-healthy-bg);
+    border: 1px solid var(--status-healthy-border);
+    color: #bbf7d0;
+}
+
+.probe-result-badge--error {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.48);
+    color: #fecaca;
+}
+
+.probe-result-badge--pending {
+    background: var(--status-active-bg);
+    border: 1px solid var(--status-active-border);
+    color: #bae6fd;
+}
+
+.probe-result-detail {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.probe-result-detail code {
+    color: var(--accent-blue);
+}
+
 .probe-output {
     padding: 1rem;
     border-radius: var(--radius-md);
@@ -732,7 +791,9 @@ h1 {
     .health-pill,
     .badge,
     .stage-status,
-    .probe-button {
+    .probe-button,
+    .probe-summary,
+    .probe-result-badge {
         border: 1px solid CanvasText;
     }
 
