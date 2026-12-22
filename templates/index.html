@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>{{ app_name }} | {{ subtitle }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <a href="#dashboard-heading" class="skip-link visually-hidden">Skip to dashboard content</a>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+                        <circle cx="12" cy="12" r="3" />
+                    </svg>
+                </span>
+                <div class="brand-text">
+                    <span class="brand-name">{{ app_name }}</span>
+                    <span class="brand-tag">CI/CD Control Plane</span>
+                </div>
+            </div>
+
+            <nav aria-label="Primary" class="header-nav">
+                <ul role="list" class="nav-links">
+                    <li><a href="#pipeline-section">Pipeline</a></li>
+                    <li><a href="#stack-section">Tech Stack</a></li>
+                    <li><a href="#endpoints-section">Endpoints</a></li>
+                </ul>
+                <span class="health-pill" aria-label="Application health: {{ health_status }}">
+                    <span class="status-dot status-dot--healthy" aria-hidden="true"></span>
+                    <span>System {{ health_status }}</span>
+                </span>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content" class="dashboard">
+        <section class="hero-card">
+            <div class="hero-content">
+                <p class="eyebrow">DEVOPS MINI-PROJECT &bull; CI/CD AUTOMATION</p>
+                <h1 id="dashboard-heading" tabindex="-1">{{ app_name }}</h1>
+                <p class="subtitle">{{ subtitle }}</p>
+                <p class="description">
+                    PipeForge demonstrates an end-to-end automated software delivery workflow.
+                    Every code push to GitHub triggers automated dependency installation,
+                    Python syntax verification, and Pytest execution before production
+                    deployment on Render with Gunicorn—eliminating manual build and testing steps.
+                </p>
+            </div>
+
+            <div class="hero-summary" aria-label="Runtime overview">
+                <div class="summary-header">
+                    <span class="summary-title">Runtime Status</span>
+                    <span class="badge badge--success">
+                        <span class="status-dot status-dot--healthy" aria-hidden="true"></span>
+                        <span>Running</span>
+                    </span>
+                </div>
+                <dl class="meta-grid">
+                    <div class="meta-item">
+                        <dt>Application</dt>
+                        <dd>{{ app_name }}</dd>
+                    </div>
+                    <div class="meta-item">
+                        <dt>Version</dt>
+                        <dd><code>v{{ version }}</code></dd>
+                    </div>
+                    <div class="meta-item">
+                        <dt>Environment</dt>
+                        <dd>{{ environment }}</dd>
+                    </div>
+                    <div class="meta-item">
+                        <dt>Health Check</dt>
+                        <dd class="text-healthy">{{ health_status }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="metrics-row" aria-label="Key deployment metrics">
+            <article class="metric-card">
+                <span class="metric-label">Application Version</span>
+                <strong class="metric-value">v{{ version }}</strong>
+                <span class="metric-note">Configured via <code>APP_VERSION</code></span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Active Environment</span>
+                <strong class="metric-value">{{ environment }}</strong>
+                <span class="metric-note">Configured via <code>ENVIRONMENT</code></span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Health State</span>
+                <strong class="metric-value status-inline">
+                    <span class="status-dot status-dot--healthy" aria-hidden="true"></span>
+                    <span>{{ health_status }}</span>
+                </strong>
+                <span class="metric-note">HTTP 200 on <code>/health</code></span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Pipeline Stages</span>
+                <strong class="metric-value">{{ pipeline_stages|length }} Stages</strong>
+                <span class="metric-note">Code to Render cloud hosting</span>
+            </article>
+        </section>
+
+        <section id="pipeline-section" class="panel">
+            <div class="panel-header">
+                <div>
+                    <h2>CI/CD Pipeline Stages</h2>
+                    <p class="panel-subtitle">Automated progression from local source code to cloud deployment</p>
+                </div>
+                <span class="badge badge--info">
+                    <span class="status-dot status-dot--active" aria-hidden="true"></span>
+                    <span>GitHub Actions + Render</span>
+                </span>
+            </div>
+
+            <ol class="pipeline-track">
+                {% for stage in pipeline_stages %}
+                <li class="stage-card">
+                    <div class="stage-top">
+                        <span class="stage-number">{{ stage.number }}</span>
+                        <span class="stage-status stage-status--{{ stage.state }}">
+                            <span class="status-dot status-dot--{{ stage.state }}" aria-hidden="true"></span>
+                            <span>{{ stage.status }}</span>
+                        </span>
+                    </div>
+                    <h3 class="stage-name">{{ stage.name }}</h3>
+                    <p class="stage-desc">{{ stage.description }}</p>
+                </li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <div class="two-column">
+            <section id="stack-section" class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Technology Stack</h2>
+                        <p class="panel-subtitle">Core tools powering build, test, and cloud delivery</p>
+                    </div>
+                </div>
+                <ul role="list" class="stack-grid">
+                    {% for tool in tech_stack %}
+                    <li class="stack-item">
+                        <span class="stack-category">{{ tool.category }}</span>
+                        <strong class="stack-name">{{ tool.name }}</strong>
+                        <span class="stack-role">{{ tool.role }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+
+            <section id="endpoints-section" class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Service Endpoints</h2>
+                        <p class="panel-subtitle">Inspect live JSON telemetry from the Flask backend</p>
+                    </div>
+                </div>
+
+                <ul role="list" class="endpoint-list">
+                    <li class="endpoint-item">
+                        <div class="endpoint-meta">
+                            <span class="http-method">GET</span>
+                            <a href="/health" class="endpoint-path">/health</a>
+                        </div>
+                        <p class="endpoint-desc">Returns service health state, application name, and version.</p>
+                    </li>
+                    <li class="endpoint-item">
+                        <div class="endpoint-meta">
+                            <span class="http-method">GET</span>
+                            <a href="/api/status" class="endpoint-path">/api/status</a>
+                        </div>
+                        <p class="endpoint-desc">Returns runtime environment, operational status, and message.</p>
+                    </li>
+                </ul>
+
+                <div class="probe-controls">
+                    <button type="button" id="probe-btn" class="probe-button">
+                        Run Live Endpoint Probe
+                    </button>
+                    <span class="probe-hint">Queries <code>/health</code> and <code>/api/status</code></span>
+                </div>
+
+                <pre id="probe-output" class="probe-output" aria-live="polite">Click "Run Live Endpoint Probe" or open /health and /api/status directly.</pre>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <p>{{ app_name }} &mdash; {{ subtitle }} &bull; Built with Python, Flask, Pytest, GitHub Actions &amp; Render</p>
+    </footer>
+
+    <script>
+        (function () {
+            const btn = document.getElementById("probe-btn");
+            const output = document.getElementById("probe-output");
+            if (!btn || !output) return;
+
+            btn.addEventListener("click", async function () {
+                btn.disabled = true;
+                btn.textContent = "Probing endpoints...";
+                try {
+                    const [healthRes, statusRes] = await Promise.all([
+                        fetch("/health"),
+                        fetch("/api/status")
+                    ]);
+                    const healthJson = await healthRes.json();
+                    const statusJson = await statusRes.json();
+                    output.textContent = JSON.stringify(
+                        {
+                            "/health": { httpStatus: healthRes.status, body: healthJson },
+                            "/api/status": { httpStatus: statusRes.status, body: statusJson }
+                        },
+                        null,
+                        2
+                    );
+                } catch (err) {
+                    output.textContent = "Failed to reach endpoints: " + err.message;
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Run Live Endpoint Probe";
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
