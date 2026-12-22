@@ -239,18 +239,47 @@
                 return row;
             }
 
+            async function fetchWithRetry(url, retries) {
+                let lastError = null;
+                for (let attempt = 0; attempt <= retries; attempt++) {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(function () {
+                        controller.abort();
+                    }, 15000);
+
+                    try {
+                        const response = await fetch(url, {
+                            method: "GET",
+                            headers: { Accept: "application/json" },
+                            cache: "no-store",
+                            signal: controller.signal
+                        });
+                        clearTimeout(timeoutId);
+
+                        if (response.status >= 502 && response.status <= 504 && attempt < retries) {
+                            await new Promise(function (resolve) { setTimeout(resolve, 600); });
+                            continue;
+                        }
+                        return { response: response, error: null };
+                    } catch (err) {
+                        clearTimeout(timeoutId);
+                        lastError = err;
+                        if (attempt < retries) {
+                            await new Promise(function (resolve) { setTimeout(resolve, 600); });
+                            continue;
+                        }
+                    }
+                }
+                return { response: null, error: lastError };
+            }
+
             async function probeEndpoint(url, label, evaluatePayload) {
-                let response;
-                try {
-                    response = await fetch(url, {
-                        method: "GET",
-                        headers: { Accept: "application/json" },
-                        cache: "no-store"
-                    });
-                } catch (networkErr) {
-                    const reason = networkErr && networkErr.message
-                        ? networkErr.message
-                        : "Network request failed";
+                const attempt = await fetchWithRetry(url, 1);
+                if (!attempt.response) {
+                    const err = attempt.error;
+                    const reason = err && err.name === "AbortError"
+                        ? "Request timed out after 15s"
+                        : (err && err.message ? err.message : "Network request failed");
                     return {
                         ok: false,
                         label: label,
@@ -261,6 +290,7 @@
                     };
                 }
 
+                const response = attempt.response;
                 if (!response.ok) {
                     return {
                         ok: false,
@@ -286,7 +316,7 @@
                     };
                 }
 
-                if (!data || typeof data !== "object") {
+                if (!data || typeof data !== "object" || Array.isArray(data)) {
                     return {
                         ok: false,
                         label: label,
@@ -320,24 +350,25 @@
                 output.textContent = "Sending requests to /health and /api/status...";
 
                 try {
-                    const [healthResult, statusResult] = await Promise.all([
-                        probeEndpoint("/health", "Health API", function (data) {
-                            const isHealthy = String(data.status || "").toLowerCase() === "healthy";
-                            return {
-                                ok: isHealthy,
-                                text: "Healthy",
-                                reason: "Expected status 'healthy', got '" + String(data.status) + "'"
-                            };
-                        }),
-                        probeEndpoint("/api/status", "Status API", function (data) {
-                            const isRunning = String(data.status || "").toLowerCase() === "running";
-                            return {
-                                ok: isRunning,
-                                text: "Running",
-                                reason: "Expected status 'running', got '" + String(data.status) + "'"
-                            };
-                        })
-                    ]);
+                    const healthResult = await probeEndpoint("/health", "Health API", function (data) {
+                        const isHealthy = String(data.status || "").toLowerCase() === "healthy"
+                            && typeof data.application === "string";
+                        return {
+                            ok: isHealthy,
+                            text: "Healthy",
+                            reason: "Expected application and status 'healthy', got '" + String(data.status) + "'"
+                        };
+                    });
+
+                    const statusResult = await probeEndpoint("/api/status", "Status API", function (data) {
+                        const isRunning = String(data.status || "").toLowerCase() === "running"
+                            && typeof data.application === "string";
+                        return {
+                            ok: isRunning,
+                            text: "Running",
+                            reason: "Expected application and status 'running', got '" + String(data.status) + "'"
+                        };
+                    });
 
                     const rows = [healthResult, statusResult].map(function (res) {
                         const httpLabel = res.httpStatus !== null
