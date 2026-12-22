@@ -12,6 +12,9 @@ jobs:
   build-and-test:
     name: Build, Syntax Check, and Pytest
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}
 
     steps:
       - name: Checkout repository
@@ -35,7 +38,7 @@ jobs:
 
       - name: Run automated tests with Pytest
         run: |
-          pytest -v
+          python -m pytest -v
 
       - name: Report CI status
         if: always()
